@@ -59,7 +59,9 @@ export default function (pi: ExtensionAPI) {
   // ---- Inject current shell info + bash usage guidance into system prompt --//
   pi.on("before_agent_start", async (event) => {
     const info = shellInfo.current!;
-    const injected =
+
+    // Common guidance (all platforms): shell info + bash tool usage
+    let injected =
       `\n## Shell Environment\n` +
       `Current shell: ${info.name}\n` +
       `Shell path: ${info.shell}\n` +
@@ -76,6 +78,83 @@ export default function (pi: ExtensionAPI) {
       `🚫 Commands that require interactive input (Read-Host, choice, git push passwords, etc.) will fail — stdin is redirected to /dev/null. Use arguments, pipes, or env vars instead.\n` +
       `🚫 Do NOT try to nest pi agent tools (read, edit, bash-run-background, etc.) inside a shell command — those are agent-level operations, not shell commands.\n` +
       `⚠ Output is truncated at 50 KB / 2000 lines. When truncated, look for the "OUTPUT TRUNCATED" banner. Full output saved to a temp file.\n`;
+
+    // Platform-specific guidance
+    if (platform() === "win32") {
+      injected +=
+`
+## 💻 PowerShell 执行规范
+` +
+`
+### 1. 统一 Shell 环境
+` +
+`所有命令必须使用 **PowerShell**（推荐 \`pwsh\` 即 PowerShell 7+）。
+` +
+`禁止使用 Windows 旧版 \`cmd.exe\` 或默认 \`powershell.exe\`（Windows PowerShell 5.1）。
+` +
+`禁止使用 Bash/Sh（除非跨平台脚本且目标系统非 Windows）。
+` +
+`
+### 2. 转义字符约束
+` +
+`Bash 与 PowerShell 的转义规则不同，**禁止混用 Shell 语法**：
+` +
+`- **变量**：Bash 用 \`$VAR\`，PowerShell 用 \`$env:VAR\`
+` +
+`- **路径分隔符**：Bash 用 /，PowerShell 用 \（但也接受 /）
+` +
+`- **布尔值**：Bash 用 \`true/false\`，PowerShell 用 \`$true/$false\`
+` +
+`- **null**：Bash 用 \`null\`，PowerShell 用 \`$null\`
+` +
+`- **续行**：PowerShell 用 \`\`，Bash 用 \`\`
+` +
+`- 写 \`bash\` 命令时用 Bash 语法，写 PowerShell 命令时用 PowerShell 语法，**不要混用**
+` +
+`
+### 3. 严格的错误处理
+` +
+`PowerShell 脚本必须包含：
+` +
+"```powershell\n" +
+`$ErrorActionPreference = 'Stop'\n` +
+"```\n" +
+`- 使用 \`try / catch\` 包裹关键操作
+` +
+`- 外部命令（如 git、node、dotnet）必须用 \`$LASTEXITCODE\` 检查退出码
+` +
+`- 推荐加 \`$PSNativeCommandUserErrorActionPreference = $true\` 让原生命令非零退出码也触发终止
+` +
+`
+### 4. 编码规范
+` +
+`文件读写必须强制指定 **UTF-8 编码**：
+` +
+`- 写入：\`Out-File -Encoding UTF8\` / \`Set-Content -Encoding UTF8\`
+` +
+`- 读取：\`Get-Content -Encoding UTF8\`
+` +
+`- 重定向：用管道 \`| Out-File -Encoding UTF8\` 代替 \`>\` 重定向
+` +
+`
+### 5. 管道与对象优先
+` +
+`处理数据解析时，优先使用 PowerShell 对象管道，避免文本截取：
+` +
+`- 过滤：\`Where-Object\` 代替 \`Select-String\` + 文本截取
+` +
+`- 选择列：\`Select-Object\` 代替 \`awk\` / 列分割
+` +
+`- JSON 解析：\`ConvertFrom-Json\` 代替正则/文本解析
+` +
+`- CSV 解析：\`ConvertFrom-Csv\` 代替 \`Split\`
+` +
+`- 网络信息：\`Get-NetIPAddress\` 代替 \`ipconfig | findstr\`
+` +
+`
+**原则：** 有原生 PowerShell Cmdlet 时优先用，替代外部命令的文本解析。
+`;
+    }
 
     return { systemPrompt: event.systemPrompt + injected };
   });
