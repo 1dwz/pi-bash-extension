@@ -1,0 +1,7 @@
+搞定 ✅ 流程总结：
+
+1. **`bash-run-background`** — 启动 `ping -n 5 localhost` 在后台运行，返回 task ID `be90b02d7c3f4fc8`
+2. **`bash-wait-task`** — 自动轮询等待任务完成（指数退避），耗时 **4.4 秒**
+
+任务状态：**completed**，退出码 **0**，5 个包全部收到，延迟 <1ms。
+[r[<999u[>4;0m
